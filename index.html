@@ -1158,10 +1158,10 @@
               <div class="font-medium">${cat}</div>
               <div class="text-xs text-gray-400">Planned: ${planned > 0 ? money(planned) : '—'}</div>
             </div>
-            <div class="text-right">
+            <div class="text-right flex items-center gap-1">
               <input type="number" step="0.01" value="${planned || ''}" data-cat="${cat}" data-original="${actual}"
-                class="confirm-amt w-24 p-2 border rounded-xl text-right" placeholder="Amount">
-              <div class="text-[10px] text-gray-400">confirm</div>
+                class="confirm-amt w-20 p-2 border rounded-xl text-right" placeholder="Amount">
+              <button type="button" class="confirm-one text-emerald-500 text-lg px-1" data-cat="${cat}" title="Confirm this one">✓</button>
             </div>
           </div>`;
       }).join('');
@@ -1180,6 +1180,38 @@
 
       overlay.querySelector('#cancel-spent').onclick = () => overlay.remove();
       overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+      // Individual confirm for one category
+      overlay.querySelectorAll('.confirm-one').forEach(btn => {
+        btn.onclick = () => {
+          const cat = btn.dataset.cat;
+          const inp = overlay.querySelector(`.confirm-amt[data-cat="${cat}"]`);
+          const confirmed = +inp.value || 0;
+          const todayStr = today();
+          const currentMonth = mk(todayStr);
+
+          const current = data.txs
+            .filter(t => t.type === 'expense' && t.cat === cat && mk(t.date) === currentMonth && !(t.note && t.note.startsWith('Confirmed')))
+            .reduce((s, t) => s + +t.amount, 0);
+
+          const diff = confirmed - current;
+          if (diff > 0.01) {
+            data.txs.push({
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              type: 'expense',
+              amount: diff,
+              cat: cat,
+              date: todayStr,
+              note: 'Confirmed spending'
+            });
+          }
+          save();
+          render();
+          btn.textContent = '✓';
+          btn.classList.add('text-emerald-600');
+          showMotivational(`${cat} confirmed!`);
+        };
+      });
 
       overlay.querySelector('#confirm-spent').onclick = () => {
         const inputs = overlay.querySelectorAll('.confirm-amt');
@@ -1244,10 +1276,10 @@
               <div class="font-medium">${cat}</div>
               <div class="text-xs text-gray-400">Expected: ${planned > 0 ? money(planned) : '—'} ${plannedDate ? '· ' + plannedDate : ''}</div>
             </div>
-            <div class="text-right">
+            <div class="text-right flex items-center gap-1">
               <input type="number" step="0.01" value="${defaultVal || ''}" data-cat="${cat}" data-original="${actual}"
-                class="confirm-amt w-24 p-2 border rounded-xl text-right" placeholder="Amount">
-              <div class="text-[10px] text-gray-400">confirm</div>
+                class="confirm-amt w-20 p-2 border rounded-xl text-right" placeholder="Amount">
+              <button type="button" class="confirm-one text-emerald-500 text-lg px-1" data-cat="${cat}" title="Confirm this one">✓</button>
             </div>
           </div>`;
       }).join('');
@@ -1266,6 +1298,38 @@
 
       overlay.querySelector('#cancel-income').onclick = () => overlay.remove();
       overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+
+      // Individual confirm for one income category
+      overlay.querySelectorAll('.confirm-one').forEach(btn => {
+        btn.onclick = () => {
+          const cat = btn.dataset.cat;
+          const inp = overlay.querySelector(`.confirm-amt[data-cat="${cat}"]`);
+          const confirmed = +inp.value || 0;
+          const todayStr = today();
+          const currentMonth = mk(todayStr);
+
+          const current = data.txs
+            .filter(t => t.type === 'income' && t.cat === cat && mk(t.date) === currentMonth && !(t.note && t.note.startsWith('Confirmed income')))
+            .reduce((s, t) => s + +t.amount, 0);
+
+          const diff = confirmed - current;
+          if (diff > 0.01) {
+            data.txs.push({
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              type: 'income',
+              amount: diff,
+              cat: cat,
+              date: todayStr,
+              note: 'Confirmed income'
+            });
+          }
+          save();
+          render();
+          btn.textContent = '✓';
+          btn.classList.add('text-emerald-600');
+          showMotivational(`${cat} confirmed!`);
+        };
+      });
 
       overlay.querySelector('#confirm-income').onclick = () => {
         const inputs = overlay.querySelectorAll('.confirm-amt');
