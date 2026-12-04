@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Money Moves ✨</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Money Moves">
+  <meta name="theme-color" content="#7c3aed">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -149,6 +154,12 @@
           </form>
         </div>
         <div id="goals-list" class="space-y-4"></div>
+
+        <div class="card p-5">
+          <h3 class="font-bold text-lg mb-2">Boost Your Goals 🚀</h3>
+          <p class="text-xs text-gray-400 mb-3">Practical tips based on your spending + ways to reach goals faster</p>
+          <div id="boost-tips" class="space-y-3 text-sm"></div>
+        </div>
       </section>
 
       <!-- REMINDERS -->
@@ -299,9 +310,18 @@
     function load() {
       try {
         const s = localStorage.getItem(KEY);
-        if (s) data = { ...data, ...JSON.parse(s) };
+        if (s) {
+          const parsed = JSON.parse(s);
+          data = { ...data, ...parsed };
+          // Explicitly preserve these so they can't be lost
+          if (parsed.budgets) data.budgets = parsed.budgets;
+          if (parsed.expectedIncome) data.expectedIncome = parsed.expectedIncome;
+          if (parsed.cats) data.cats = parsed.cats;
+        }
       } catch(e) {}
       if (!data.cats) data.cats = JSON.parse(JSON.stringify(DEFAULT_CATS));
+      if (!data.budgets) data.budgets = {};
+      if (!data.expectedIncome) data.expectedIncome = {};
       if (!data.budgetDate) data.budgetDate = lastDayOfMonth();
       if (!data.incomeDate) data.incomeDate = lastDayOfMonth();
       if (typeof data.savings !== 'number') data.savings = 0;
@@ -430,7 +450,11 @@
     }
 
     function save() {
-      localStorage.setItem(KEY, JSON.stringify(data));
+      try {
+        localStorage.setItem(KEY, JSON.stringify(data));
+      } catch(e) {
+        console.warn('Could not save data', e);
+      }
     }
 
     function holdings() {
@@ -674,6 +698,9 @@
           </div>`;
       }).join('') || '<div class="card p-8 text-center text-gray-400">No goals yet — dream big ✨</div>';
 
+      // Boost tips based on spending
+      renderBoostTips();
+
       // Reminders list
       const sortedR = [...data.reminders].sort((a,b) => a.date.localeCompare(b.date));
       $('rem-list').innerHTML = sortedR.map((r, i) => `
@@ -698,6 +725,44 @@
         data.reminders.splice(+b.dataset.i, 1);
         save(); render();
       });
+    }
+
+    function renderBoostTips() {
+      const el = $('boost-tips');
+      if (!el) return;
+      const st = monthStats();
+      const spend = {};
+      st.list.filter(t => t.type === 'expense').forEach(t => {
+        spend[t.cat] = (spend[t.cat] || 0) + +t.amount;
+      });
+      const topCats = Object.entries(spend).sort((a,b) => b[1] - a[1]).slice(0, 3);
+      const totalSpend = st.exp || 1;
+      const savingsRate = st.income > 0 ? ((st.income - st.exp) / st.income) * 100 : 0;
+
+      let tips = [];
+      if (topCats.length) {
+        tips.push(`<div class="bg-pink-50 rounded-xl p-3"><b>Cut the top spender:</b> ${topCats[0][0]} is ${money(topCats[0][1])} this month (${Math.round(topCats[0][1]/totalSpend*100)}% of spending). Cutting 20% frees up ${money(topCats[0][1]*0.2)} for your goal.</div>`);
+      }
+      if (topCats.length > 1) {
+        tips.push(`<div class="bg-violet-50 rounded-xl p-3"><b>Swap or delay:</b> Review ${topCats[1][0]} (${money(topCats[1][1])}). Moving one recurring payment later or switching providers can free cash without big lifestyle changes.</div>`);
+      }
+      tips.push(`<div class="bg-emerald-50 rounded-xl p-3"><b>Auto-save the difference:</b> If you cut just ${money(Math.max(25, totalSpend*0.05))} from non-essentials and move it to savings on payday, you accelerate every goal.</div>`);
+
+      const sideJobs = [
+        "Sell 3 unused items online today (clothes, electronics, furniture) — average $40–150 in a day",
+        "Offer a simple service this weekend (lawn, babysitting, tutoring, dog walking) via Nextdoor or Facebook",
+        "Start a micro side hustle: digital product, freelance task, or local errands (TaskRabbit, Rover, Instacart)"
+      ];
+      tips.push(`<div class="bg-amber-50 rounded-xl p-3"><b>Side hustle today:</b><br>• ${sideJobs[0]}<br>• ${sideJobs[1]}<br>• ${sideJobs[2]}</div>`);
+
+      // Simple debt payoff impact example
+      const highestDebtCat = topCats.find(c => /debt|loan|credit|car|rent/i.test(c[0])) || topCats[0];
+      if (highestDebtCat) {
+        const payOff = highestDebtCat[1];
+        tips.push(`<div class="bg-blue-50 rounded-xl p-3"><b>Payoff impact idea:</b> If you paid off or reduced ${highestDebtCat[0]} (${money(payOff)}/mo), that full amount could go straight to your next goal. Over 6 months that’s ${money(payOff*6)} extra toward savings.</div>`);
+      }
+
+      el.innerHTML = tips.join('') || '<p class="text-gray-400">Add some expenses this month to get personalized tips.</p>';
     }
 
     // Nav
@@ -975,12 +1040,6 @@
         });
       };
       bindInc();
-
-      overlay.querySelector('#reset-inc').onclick = () => {
-        overlay.querySelectorAll('#inc-list input[type="number"]').forEach(inp => {
-          inp.value = '';
-        });
-      };
 
       overlay.querySelector('#save-inc').onclick = () => {
         const rows = overlay.querySelectorAll('#inc-list > div.flex');
@@ -1371,4 +1430,4 @@
     load();
   </script>
 </body>
-</html>                  
+</html>
