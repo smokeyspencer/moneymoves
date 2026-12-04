@@ -1233,15 +1233,19 @@
       const cats = data.cats?.income || DEFAULT_CATS.income;
 
       let html = cats.map(cat => {
+        const planned = getExpectedAmount(cat);
+        const plannedDate = getExpectedDate(cat);
         const actual = received[cat] || 0;
+        // Default to planned amount only if the planned date is on or before today
+        const defaultVal = (plannedDate && plannedDate <= today() && planned > 0) ? planned : actual;
         return `
           <div class="flex items-center gap-2 py-2 border-b border-emerald-50 text-sm">
             <div class="flex-1">
               <div class="font-medium">${cat}</div>
-              <div class="text-xs text-gray-400">Received so far: ${actual > 0 ? money(actual) : '—'}</div>
+              <div class="text-xs text-gray-400">Expected: ${planned > 0 ? money(planned) : '—'} ${plannedDate ? '· ' + plannedDate : ''}</div>
             </div>
             <div class="text-right">
-              <input type="number" step="0.01" value="${actual || ''}" data-cat="${cat}" data-original="${actual}"
+              <input type="number" step="0.01" value="${defaultVal || ''}" data-cat="${cat}" data-original="${actual}"
                 class="confirm-amt w-24 p-2 border rounded-xl text-right" placeholder="Amount">
               <div class="text-[10px] text-gray-400">confirm</div>
             </div>
@@ -1253,7 +1257,7 @@
       overlay.innerHTML = `
         <div class="bg-white rounded-3xl p-6 w-full max-w-sm max-h-[85vh] overflow-auto">
           <h3 class="font-bold text-lg mb-1 text-center">Confirm This Month's Income</h3>
-          <p class="text-xs text-gray-400 text-center mb-4">Amounts are pre-filled from your transactions. Adjust if needed, then confirm.</p>
+          <p class="text-xs text-gray-400 text-center mb-4">Amounts default to expected income due on or before today. Adjust if you received more or less, then confirm.</p>
           <div class="space-y-1 mb-4">${html || '<p class="text-sm text-gray-400 text-center py-4">No income categories yet.</p>'}</div>
           <button id="confirm-income" class="btn w-full py-3 bg-emerald-500 text-white">Confirm Income</button>
           <button id="cancel-income" class="btn w-full py-2 mt-2 bg-gray-100 text-gray-600">Cancel</button>
